@@ -159,14 +159,39 @@ function drawPacman() {
     // Update mouth animation phase
     pacman.mouthPhase += 0.2;
 
+    // Calculate mouth angles (the gap = open mouth)
+    let startAngle, endAngle;
+    const mouthAnim = 0.1 + 0.1 * Math.abs(Math.sin(pacman.mouthPhase));
+    switch(pacman.direction) {
+        case 'right':
+            startAngle = 0.2 * Math.PI + mouthAnim;
+            endAngle = 1.8 * Math.PI - mouthAnim;
+            break;
+        case 'left':
+            startAngle = 1.2 * Math.PI + mouthAnim;
+            endAngle = 0.8 * Math.PI - mouthAnim;
+            break;
+        case 'up':
+            startAngle = 1.7 * Math.PI + mouthAnim;
+            endAngle = 1.3 * Math.PI - mouthAnim;
+            break;
+        case 'down':
+            startAngle = 0.7 * Math.PI + mouthAnim;
+            endAngle = 0.3 * Math.PI - mouthAnim;
+            break;
+    }
+
+    // Draw body as yellow wedge (circle minus mouth gap)
+    // The undrawn gap is the open mouth — shows background through it
     ctx.beginPath();
-    ctx.arc(pacman.x, pacman.y, pacman.radius, 0, Math.PI * 2);
-    ctx.fillStyle = '#FFD700'; // Bright yellow for better visibility
-    ctx.fill();
+    ctx.moveTo(pacman.x, pacman.y);
+    ctx.arc(pacman.x, pacman.y, pacman.radius, startAngle, endAngle);
     ctx.closePath();
+    ctx.fillStyle = '#FFD700';
+    ctx.fill();
 
     // Draw bow on Mrs. Pacman - distinctive pink bow
-    ctx.fillStyle = '#FF69B4'; // Hot pink for bow
+    ctx.fillStyle = '#FF69B4';
     const bowSize = pacman.radius * 0.6;
 
     // Bow knot
@@ -186,7 +211,7 @@ function drawPacman() {
 
     // Draw eyes
     ctx.fillStyle = '#000';
-    const eyeOffsetX = 0;
+    const eyeOffsetX = pacman.radius * 0.5;
     const eyeOffsetY = -pacman.radius * 0.3;
     const eyeSize = pacman.radius * 0.25;
 
@@ -218,38 +243,6 @@ function drawPacman() {
     ctx.beginPath();
     ctx.arc(pacman.x + eyeOffsetX * 0.5 + pupilOffset, pacman.y + eyeOffsetY, eyeSize * 0.3, 0, Math.PI * 2);
     ctx.fill();
-
-    // Draw animated mouth with high contrast
-    ctx.beginPath();
-    let startAngle, endAngle;
-    // Animate mouth opening/closing
-    const mouthAnim = 0.1 + 0.1 * Math.abs(Math.sin(pacman.mouthPhase));
-    switch(pacman.direction) {
-        case 'right':
-            startAngle = 0.2 * Math.PI + mouthAnim;
-            endAngle = 1.8 * Math.PI - mouthAnim;
-            break;
-        case 'left':
-            startAngle = 1.2 * Math.PI + mouthAnim;
-            endAngle = 0.8 * Math.PI - mouthAnim;
-            break;
-        case 'up':
-            startAngle = 1.7 * Math.PI + mouthAnim;
-            endAngle = 1.3 * Math.PI - mouthAnim;
-            break;
-        case 'down':
-            startAngle = 0.7 * Math.PI + mouthAnim;
-            endAngle = 0.3 * Math.PI - mouthAnim;
-            break;
-    }
-    ctx.arc(pacman.x, pacman.y, pacman.radius, startAngle, endAngle);
-    ctx.lineTo(pacman.x, pacman.y);
-    ctx.fillStyle = '#000';
-    // Add a slight glow effect to make the mouth more visible
-    ctx.shadowColor = '#FFD700';
-    ctx.shadowBlur = 5;
-    ctx.fill();
-    ctx.shadowBlur = 0; // Reset shadow
 }
 
 // Draw ghosts
