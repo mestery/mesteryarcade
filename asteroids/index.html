@@ -2,21 +2,50 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Asteroids - Classic Arcade Game</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#050510">
+    <title>Asteroids - Mestery Arcade</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="game-container">
-        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        <button id="sfx-toggle" class="sfx-toggle" aria-label="Mute sound">🔊</button>
+
         <div class="game-info">
             <div class="score">Score: <span id="score">0</span></div>
             <div class="lives">Lives: <span id="lives">3</span></div>
+            <div class="high-score">Best: <span id="high-score">0</span></div>
         </div>
-        <div class="game-controls">
-            <p>Controls: Arrow Keys to move, Space to shoot</p>
+
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <div id="start-screen" class="overlay">
+            <h1 class="title-logo">ASTEROIDS</h1>
+            <p class="subtitle">RETRO SPACE ARCADE</p>
+            <div class="score-board">BEST: <span id="high-score-start">0</span></div>
+            <p class="desktop-hint">Use the <strong>Arrow Keys</strong> to fly, <strong>SPACE</strong> to shoot</p>
+            <p class="mobile-hint">Use the on-screen buttons to fly and shoot</p>
+            <button id="start-button">Start Game</button>
+        </div>
+
+        <div id="game-over" class="overlay hidden">
+            <h2>GAME OVER</h2>
+            <p>Final score: <span id="final-score">0</span></p>
+            <p class="best-tag">Best: <span id="best-score">0</span></p>
+            <button id="restart-button">Play Again</button>
+        </div>
+
+        <!-- Mobile touch controls -->
+        <div id="mobile-controls">
+            <div class="control-row">
+                <button id="btn-rotate-left" class="mobile-btn" aria-label="Rotate left">⟲</button>
+                <button id="btn-rotate-right" class="mobile-btn" aria-label="Rotate right">⟳</button>
+                <button id="btn-thrust" class="mobile-btn thrust-btn" aria-label="Thrust">▲</button>
+                <button id="btn-fire" class="mobile-btn fire-btn" aria-label="Fire">●</button>
+            </div>
         </div>
     </div>
+    <script src="../shared/sound.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
