@@ -1,4 +1,7 @@
 // Game variables
+const LOGICAL_W = 800;
+const LOGICAL_H = 600;
+
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const scoreElement = document.getElementById('score');
@@ -12,124 +15,20 @@ const startButton = document.getElementById('start-button');
 
 // Performance optimization: offscreen canvas for static background
 const bgCanvas = document.createElement('canvas');
-bgCanvas.width = canvas.width;
-bgCanvas.height = canvas.height;
 const bgCtx = bgCanvas.getContext('2d');
 
-// Performance optimization: pre-rendered sprites cache
-const spriteCache = new Map();
+// DPR-aware canvas sizing (cap at 3). Drawing logic stays in logical 800x600.
+function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = LOGICAL_W * dpr;
+    canvas.height = LOGICAL_H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-// Performance optimization: cached gradients
-let cachedGradients = null;
+    bgCanvas.width = LOGICAL_W * dpr;
+    bgCanvas.height = LOGICAL_H * dpr;
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-// Sprite pre-rendering flag
-let spritesPreRendered = false;
-
-function preRenderSprite(sprite, colors, size) {
-    const width = sprite[0].length;
-    const height = sprite.length;
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-
-    const pixelSize = 1;
-
-    ctx.shadowBlur = 3;
-    ctx.shadowColor = colors[0];
-
-    for (let row = 0; row < sprite.length; row++) {
-        for (let col = 0; col < sprite[row].length; col++) {
-            const cellValue = sprite[row][col];
-            if (cellValue > 0) {
-                ctx.fillStyle = colors[cellValue % colors.length];
-
-                if (cellValue > 3) {
-                    ctx.shadowBlur = 5;
-                    ctx.shadowColor = colors[0];
-                }
-
-                ctx.fillRect(col, row, pixelSize, pixelSize);
-            }
-        }
-    }
-
-    ctx.shadowBlur = 0;
-
-    return canvas;
-}
-
-function preRenderAllSprites() {
-    if (spritesPreRendered) return;
-
-    const spriteDefinitions = [
-        { sprite: PLAYER_SPRITE.frame0, colors: PLAYER_SPRITE.colors, name: 'player_frame0' },
-        { sprite: PLAYER_SPRITE.frame1, colors: PLAYER_SPRITE.colors, name: 'player_frame1' },
-        { sprite: ALIEN_SPRITE_1.frame0, colors: ALIEN_SPRITE_1.colors, name: 'alien1_frame0' },
-        { sprite: ALIEN_SPRITE_1.frame1, colors: ALIEN_SPRITE_1.colors, name: 'alien1_frame1' },
-        { sprite: ALIEN_SPRITE_2.frame0, colors: ALIEN_SPRITE_2.colors, name: 'alien2_frame0' },
-        { sprite: ALIEN_SPRITE_2.frame1, colors: ALIEN_SPRITE_2.colors, name: 'alien2_frame1' },
-        { sprite: ALIEN_SPRITE_3.frame0, colors: ALIEN_SPRITE_3.colors, name: 'alien3_frame0' },
-        { sprite: ALIEN_SPRITE_3.frame1, colors: ALIEN_SPRITE_3.colors, name: 'alien3_frame1' },
-        { sprite: MYSTERY_SPRITE.frame0, colors: MYSTERY_SPRITE.colors, name: 'mystery_frame0' },
-        { sprite: MYSTERY_SPRITE.frame1, colors: MYSTERY_SPRITE.colors, name: 'mystery_frame1' }
-    ];
-
-    spriteDefinitions.forEach(def => {
-        const cacheKey = `${def.sprite.length}x${def.sprite[0].length}-${def.colors.join(',')}`;
-        if (!spriteCache.has(cacheKey)) {
-            const canvas = preRenderSprite(def.sprite, def.colors);
-            spriteCache.set(cacheKey, {
-                canvas: canvas,
-                width: def.sprite[0].length,
-                height: def.sprite.length
-            });
-        }
-    });
-
-    spritesPreRendered = true;
-}
-
-function drawPixelSprite(ctx, sprite, x, y, size, colors) {
-    const cacheKey = `${sprite.length}x${sprite[0].length}-${colors.join(',')}`;
-    const cached = spriteCache.get(cacheKey);
-
-    if (cached) {
-        // Use cached sprite
-        const spriteWidth = cached.width;
-        const spriteHeight = cached.height;
-        const scale = size / spriteHeight;
-
-        ctx.shadowBlur = 3;
-        ctx.shadowColor = colors[0];
-        ctx.drawImage(cached.canvas, x, y, spriteWidth * scale, spriteHeight * scale);
-        ctx.shadowBlur = 0;
-        return;
-    }
-
-    // Fallback to original drawing if not cached
-    const pixelSize = size / sprite.length;
-
-    ctx.shadowBlur = 3;
-    ctx.shadowColor = colors[0];
-
-    for (let row = 0; row < sprite.length; row++) {
-        for (let col = 0; col < sprite[row].length; col++) {
-            const cellValue = sprite[row][col];
-            if (cellValue > 0) {
-                ctx.fillStyle = colors[cellValue % colors.length];
-
-                if (cellValue > 3) {
-                    ctx.shadowBlur = 5;
-                    ctx.shadowColor = colors[0];
-                }
-
-                ctx.fillRect(x + col * pixelSize, y + row * pixelSize, pixelSize - 0.5, pixelSize - 0.5);
-            }
-        }
-    }
-
-    ctx.shadowBlur = 0;
+    bgInitialized = false;
 }
 
 // Keyboard input state
@@ -150,7 +49,6 @@ let touchControls = {
 };
 
 // Initialize high score display
-highScoreElement.textContent = `HIGH SCORE: ${highScore}`;
 let aliens = [];
 let bullets = [];
 let alienBullets = [];
@@ -168,7 +66,7 @@ let gameSpeedMultiplier = 1;
 let bgInitialized = false;
 
 // Update high score display on load
-highScoreElement.textContent = `HIGH SCORE: ${highScore}`;
+updateHighScore();
 
 // Mobile controls setup
 const moveLeftBtn = document.getElementById('move-left');
@@ -228,6 +126,7 @@ if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
 
 // Show mobile controls when game starts
 function showMobileControls() {
+    if (!isTouchDevice) return;
     const container = document.getElementById('game-container');
     if (container) {
         container.classList.add('has-controls');
@@ -263,6 +162,11 @@ function setupTouchButton(btn, controlName) {
             isTouching = true;
             touchControls[controlName] = true;
             btn.classList.add('active');
+
+            // Shoot immediately so quick taps always fire
+            if (controlName === 'shoot' && gameRunning && player && player.cooldown <= 0) {
+                player.shoot();
+            }
         }
     };
 
@@ -392,7 +296,7 @@ const COLORS = {
     mysteryShip: '#ff0000', // Bright red for bonus alien
     star: ['#ffffff', '#ffffcc', '#ccccff', '#ccffff'],
     nebulagreen: '#00aa55',
-    nebulablue: '#0066cc',
+    nebulablue: '#38e1ff',
     nebulapurple: '#8822cc'
 };
 
@@ -403,8 +307,8 @@ function initStars() {
     // Near stars (faster, larger) - reduced from 40 to 20
     for (let i = 0; i < 20; i++) {
         stars.push({
-            x: Math.random() * canvas.width,
-            y: Math.random() * (canvas.height - 60),
+            x: Math.random() * LOGICAL_W,
+            y: Math.random() * (LOGICAL_H - 60),
             size: Math.random() > 0.9 ? 2 : 1,
             brightness: Math.random(),
             twinkleSpeed: Math.random() * 0.08 + 0.02,
@@ -416,8 +320,8 @@ function initStars() {
     // Far stars (slower, smaller) - reduced from 120 to 80
     for (let i = 0; i < 80; i++) {
         stars.push({
-            x: Math.random() * canvas.width,
-            y: Math.random() * (canvas.height - 60),
+            x: Math.random() * LOGICAL_W,
+            y: Math.random() * (LOGICAL_H - 60),
             size: Math.random(),
             brightness: Math.random(),
             twinkleSpeed: Math.random() * 0.03 + 0.01,
@@ -438,8 +342,8 @@ function drawStars() {
         // Parallax effect based on wave
         if (gameRunning) {
             star.x -= star.speed * alienDirection;
-            if (star.x < 0) star.x = canvas.width;
-            if (star.x > canvas.width) star.x = 0;
+            if (star.x < 0) star.x = LOGICAL_W;
+            if (star.x > LOGICAL_W) star.x = 0;
         }
 
         const alpha = Math.max(0.2, Math.min(1, star.brightness));
@@ -468,9 +372,9 @@ function drawStars() {
 }
 
 function drawMoon() {
-    const moonX = canvas.width * 0.85;
+    const moonX = LOGICAL_W * 0.70;
     const moonY = 70;
-    const moonRadius = 32;
+    const moonRadius = 26;
 
     // Outer glow
     ctx.shadowBlur = 25;
@@ -518,7 +422,7 @@ function drawCrater(x, y, size, color) {
 function drawNebula() {
     // Use cached background if initialized
     if (!bgInitialized) {
-        const centerX = canvas.width / 2;
+        const centerX = LOGICAL_W / 2;
 
         // Create cached gradients on background canvas
         const mainGrad = bgCtx.createRadialGradient(centerX, 100, 30, centerX, 80, 200);
@@ -527,7 +431,7 @@ function drawNebula() {
         mainGrad.addColorStop(0.6, 'rgba(0, 50, 180, 0.12)');
         mainGrad.addColorStop(1, 'rgba(0, 20, 100, 0)');
         bgCtx.fillStyle = mainGrad;
-        bgCtx.fillRect(0, 0, canvas.width, 160);
+        bgCtx.fillRect(0, 0, LOGICAL_W, 160);
 
         const sideGrad = bgCtx.createRadialGradient(100, 80, 20, 100, 60, 150);
         sideGrad.addColorStop(0, 'rgba(255, 0, 150, 0.15)');
@@ -537,19 +441,19 @@ function drawNebula() {
         bgCtx.arc(120, 90, 140, -0.5, Math.PI + 0.5);
         bgCtx.fill();
 
-        const rightGrad = bgCtx.createRadialGradient(canvas.width - 100, 90, 25, canvas.width - 100, 70, 140);
+        const rightGrad = bgCtx.createRadialGradient(LOGICAL_W - 100, 90, 25, LOGICAL_W - 100, 70, 140);
         rightGrad.addColorStop(0, 'rgba(100, 50, 255, 0.15)');
         rightGrad.addColorStop(1, 'rgba(100, 50, 255, 0)');
         bgCtx.fillStyle = rightGrad;
         bgCtx.beginPath();
-        bgCtx.arc(canvas.width - 120, 95, 130, Math.PI - 0.5, 0.5);
+        bgCtx.arc(LOGICAL_W - 120, 95, 130, Math.PI - 0.5, 0.5);
         bgCtx.fill();
 
         bgInitialized = true;
     }
 
     // Draw from cached background
-    ctx.drawImage(bgCanvas, 0, 0);
+    ctx.drawImage(bgCanvas, 0, 0, LOGICAL_W, LOGICAL_H);
 }
 
 // Particle system for explosions with enhanced effects
@@ -800,8 +704,8 @@ class Player {
     constructor() {
         this.width = 56;
         this.height = 48;
-        this.x = canvas.width / 2 - this.width / 2;
-        this.y = canvas.height - 50;
+        this.x = LOGICAL_W / 2 - this.width / 2;
+        this.y = LOGICAL_H - 50;
         this.speed = 6;
         this.colors = COLORS.player.split(',').map(c => c.trim());
         this.cooldown = 0;
@@ -850,7 +754,7 @@ class Player {
         if (keys['ArrowLeft'] && this.x > 10) {
             this.x -= this.speed;
         }
-        if (keys['ArrowRight'] && this.x < canvas.width - this.width - 10) {
+        if (keys['ArrowRight'] && this.x < LOGICAL_W - this.width - 10) {
             this.x += this.speed;
         }
 
@@ -863,8 +767,8 @@ class Player {
         if (touchControls.right) {
             this.x += this.speed;
             // Prevent moving off right edge
-            if (this.x > canvas.width - this.width - 10) {
-                this.x = canvas.width - this.width - 10;
+            if (this.x > LOGICAL_W - this.width - 10) {
+                this.x = LOGICAL_W - this.width - 10;
             }
         }
 
@@ -887,6 +791,7 @@ class Player {
         if (this.cooldown <= 0) {
             bullets.push(new Bullet(this.x + this.width / 2 - 2, this.y, 0, -10, COLORS.bulletPlayer));
             this.cooldown = 25; // Frames between shots
+            if (gameRunning) SFX.play('shoot');
         }
     }
 }
@@ -975,7 +880,7 @@ class MysteryShip {
         this.height = 40;
         this.y = 35;
         this.direction = Math.random() < 0.5 ? -1 : 1;
-        this.x = this.direction === 1 ? -this.width : canvas.width;
+        this.x = this.direction === 1 ? -this.width : LOGICAL_W;
         this.speed = (3 + Math.random() * 2) * gameSpeedMultiplier;
         this.sprite = MYSTERY_SPRITE;
         this.colors = MYSTERY_SPRITE.colors;
@@ -1013,7 +918,7 @@ class MysteryShip {
         this.x += this.speed * this.direction;
 
         // Check if ship went off screen
-        if ((this.direction === 1 && this.x > canvas.width) ||
+        if ((this.direction === 1 && this.x > LOGICAL_W) ||
             (this.direction === -1 && this.x < -this.width)) {
             this.active = false;
         }
@@ -1097,6 +1002,8 @@ function updateHighScore() {
         localStorage.setItem('spaceinvaders_highscore', highScore);
     }
     highScoreElement.textContent = `HIGH SCORE: ${highScore}`;
+    const highScoreStart = document.getElementById('high-score-start');
+    if (highScoreStart) highScoreStart.textContent = `HIGH SCORE: ${highScore}`;
 }
 
 // Update lives display
@@ -1109,8 +1016,8 @@ function drawProtectiveBarriers() {
     const barrierCount = 4;
     const barrierWidth = 90;
     const barrierHeight = 70;
-    const gap = (canvas.width - barrierCount * barrierWidth) / (barrierCount + 1);
-    const startY = canvas.height - 100;
+    const gap = (LOGICAL_W - barrierCount * barrierWidth) / (barrierCount + 1);
+    const startY = LOGICAL_H - 100;
 
     for (let i = 0; i < barrierCount; i++) {
         const bx = gap + i * (gap + barrierWidth);
@@ -1188,27 +1095,27 @@ function drawBorder() {
     ctx.shadowColor = COLORS.player;
 
     // Top border with gradient
-    const topGradient = ctx.createLinearGradient(0, 0, canvas.width, 0);
+    const topGradient = ctx.createLinearGradient(0, 0, LOGICAL_W, 0);
     topGradient.addColorStop(0, '#003300');
     topGradient.addColorStop(0.5, '#006600');
     topGradient.addColorStop(1, '#003300');
 
     ctx.fillStyle = topGradient;
-    ctx.fillRect(0, 0, canvas.width, 28);
+    ctx.fillRect(0, 0, LOGICAL_W, 28);
 
     // Bottom border with gradient
-    const bottomGradient = ctx.createLinearGradient(0, canvas.height - 28, canvas.width, canvas.height);
+    const bottomGradient = ctx.createLinearGradient(0, LOGICAL_H - 28, LOGICAL_W, LOGICAL_H);
     bottomGradient.addColorStop(0, '#003300');
     bottomGradient.addColorStop(0.5, '#006600');
     bottomGradient.addColorStop(1, '#003300');
 
     ctx.fillStyle = bottomGradient;
-    ctx.fillRect(0, canvas.height - 28, canvas.width, 28);
+    ctx.fillRect(0, LOGICAL_H - 28, LOGICAL_W, 28);
 
     // Side borders
     ctx.fillStyle = '#003300';
-    ctx.fillRect(0, 28, 12, canvas.height - 56);
-    ctx.fillRect(canvas.width - 12, 28, 12, canvas.height - 56);
+    ctx.fillRect(0, 28, 12, LOGICAL_H - 56);
+    ctx.fillRect(LOGICAL_W - 12, 28, 12, LOGICAL_H - 56);
 
     // Decorative lines
     ctx.strokeStyle = COLORS.player;
@@ -1217,13 +1124,13 @@ function drawBorder() {
     // Top decorative line
     ctx.beginPath();
     ctx.moveTo(0, 28);
-    ctx.lineTo(canvas.width, 28);
+    ctx.lineTo(LOGICAL_W, 28);
     ctx.stroke();
 
     // Bottom decorative line
     ctx.beginPath();
-    ctx.moveTo(0, canvas.height - 28);
-    ctx.lineTo(canvas.width, canvas.height - 28);
+    ctx.moveTo(0, LOGICAL_H - 28);
+    ctx.lineTo(LOGICAL_W, LOGICAL_H - 28);
     ctx.stroke();
 
     // Corner decorations with glow
@@ -1238,16 +1145,16 @@ function drawBorder() {
     ctx.fillRect(4, 4, 3, cornerSize);
 
     // Top right
-    ctx.fillRect(canvas.width - 7, 4, cornerSize, 3);
-    ctx.fillRect(canvas.width - 4, 4, 3, cornerSize);
+    ctx.fillRect(LOGICAL_W - 7, 4, cornerSize, 3);
+    ctx.fillRect(LOGICAL_W - 4, 4, 3, cornerSize);
 
     // Bottom left
-    ctx.fillRect(4, canvas.height - 7, cornerSize, 3);
-    ctx.fillRect(4, canvas.height - 4, 3, cornerSize);
+    ctx.fillRect(4, LOGICAL_H - 7, cornerSize, 3);
+    ctx.fillRect(4, LOGICAL_H - 4, 3, cornerSize);
 
     // Bottom right
-    ctx.fillRect(canvas.width - 7, canvas.height - 7, cornerSize, 3);
-    ctx.fillRect(canvas.width - 4, canvas.height - 4, 3, cornerSize);
+    ctx.fillRect(LOGICAL_W - 7, LOGICAL_H - 7, cornerSize, 3);
+    ctx.fillRect(LOGICAL_W - 4, LOGICAL_H - 4, 3, cornerSize);
 
     ctx.shadowBlur = 0;
 }
@@ -1265,7 +1172,7 @@ function drawWaveIndicator() {
 
     // Wave text
     const waveText = `WAVE ${wave}`;
-    ctx.fillText(waveText, canvas.width / 2, 22);
+    ctx.fillText(waveText, LOGICAL_W / 2, 22);
 
     // Decorative elements
     ctx.fillStyle = COLORS.nebulablue;
@@ -1274,18 +1181,18 @@ function drawWaveIndicator() {
 
     // Decorative lines on sides
     ctx.beginPath();
-    ctx.moveTo(canvas.width / 2 - waveWidth, centerY);
-    ctx.lineTo(canvas.width / 2 - 10, centerY);
+    ctx.moveTo(LOGICAL_W / 2 - waveWidth, centerY);
+    ctx.lineTo(LOGICAL_W / 2 - 10, centerY);
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(canvas.width / 2 + waveWidth, centerY);
-    ctx.lineTo(canvas.width / 2 + 10, centerY);
+    ctx.moveTo(LOGICAL_W / 2 + waveWidth, centerY);
+    ctx.lineTo(LOGICAL_W / 2 + 10, centerY);
     ctx.stroke();
 
     // Decorative dots
-    ctx.fillRect(canvas.width / 2 - waveWidth - 5, centerY - 2, 4, 4);
-    ctx.fillRect(canvas.width / 2 + waveWidth + 1, centerY - 2, 4, 4);
+    ctx.fillRect(LOGICAL_W / 2 - waveWidth - 5, centerY - 2, 4, 4);
+    ctx.fillRect(LOGICAL_W / 2 + waveWidth + 1, centerY - 2, 4, 4);
 
     ctx.shadowBlur = 0;
 }
@@ -1294,7 +1201,7 @@ function drawWaveIndicator() {
 function drawGameScreen() {
     // Clear canvas with slight black background
     ctx.fillStyle = '#050510';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
     // Apply screen shake
     if (screenShake > 0) {
@@ -1345,7 +1252,7 @@ function drawGameScreen() {
         alien.update();
 
         // Check if alien should move down
-        if (alien.x <= 15 || alien.x + alien.width >= canvas.width - 15) {
+        if (alien.x <= 15 || alien.x + alien.width >= LOGICAL_W - 15) {
             moveDown = true;
         }
     }
@@ -1390,6 +1297,7 @@ function drawGameScreen() {
 
                 // Create explosion
                 createExplosion(alien.x + alien.width/2, alien.y + alien.height/2, alien.colors[0]);
+                SFX.play('explosion');
 
                 // Remove alien and bullet
                 aliens.splice(j, 1);
@@ -1415,6 +1323,7 @@ function drawGameScreen() {
                 score += bonusPoints;
 
                 createExplosion(ms.x + ms.width/2, ms.y + ms.height/2, COLORS.mysteryShip);
+                SFX.play('powerup');
 
                 mysteryShip.active = false;
                 mysteryShip = null;
@@ -1423,7 +1332,7 @@ function drawGameScreen() {
                 // Screen flash
                 ctx.fillStyle = COLORS.mysteryShip;
                 ctx.globalAlpha = 0.3;
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
                 ctx.globalAlpha = 1.0;
                 screenShake = 15; // Big shake on bonus kill
 
@@ -1439,7 +1348,7 @@ function drawGameScreen() {
         bullet.draw();
 
         // Remove bullets that go off screen
-        if (bullet.y > canvas.height + 10) {
+        if (bullet.y > LOGICAL_H + 10) {
             alienBullets.splice(i, 1);
             continue;
         }
@@ -1452,6 +1361,7 @@ function drawGameScreen() {
 
             // Create explosion
             createExplosion(player.x + player.width/2, player.y + player.height/2, COLORS.player);
+            SFX.play('hit');
 
             // Remove bullet and lose a life
             alienBullets.splice(i, 1);
@@ -1487,6 +1397,7 @@ function drawGameScreen() {
 
     // Check if all aliens are destroyed
     if (aliens.length === 0 && gameRunning) {
+        SFX.play('win');
         wave++;
         gameSpeedMultiplier += 0.15; // Speed up each wave
         initGame(); // Reset for next wave
@@ -1516,7 +1427,10 @@ function gameLoop(timestamp) {
 
 // Game over function
 function gameOver() {
+    if (!gameRunning) return;
     gameRunning = false;
+    SFX.music(null);
+    SFX.play('gameover');
 
     // Big screen shake on game over
     screenShake = 30;
@@ -1531,6 +1445,8 @@ function gameOver() {
 function startGame() {
     startScreen.classList.add('hidden');
     gameOverScreen.classList.add('hidden');
+    SFX.play('start');
+    SFX.music('spaceinvaders');
 
     // Show mobile controls on touch devices
     showMobileControls();
@@ -1584,8 +1500,8 @@ function initGame() {
     if (!player) {
         player = new Player();
     } else {
-        player.x = canvas.width / 2 - player.width / 2;
-        player.y = canvas.height - 50;
+        player.x = LOGICAL_W / 2 - player.width / 2;
+        player.y = LOGICAL_H - 50;
         player.engineTrail = [];
     }
 
@@ -1597,7 +1513,7 @@ function initGame() {
 
     // Clear screen
     ctx.fillStyle = '#050510';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
     createAliens();
     updateScore();
@@ -1625,6 +1541,8 @@ document.addEventListener('keyup', (e) => {
 
 restartButton.addEventListener('click', () => {
     gameOverScreen.classList.add('hidden');
+    SFX.play('start');
+    SFX.music('spaceinvaders');
     score = 0;
     lives = 3;
     wave = 1;
@@ -1634,8 +1552,8 @@ restartButton.addEventListener('click', () => {
 
     // Reset player
     if (player) {
-        player.x = canvas.width / 2 - player.width / 2;
-        player.y = canvas.height - 50;
+        player.x = LOGICAL_W / 2 - player.width / 2;
+        player.y = LOGICAL_H - 50;
     }
 
     initGame();
@@ -1713,6 +1631,8 @@ canvas.addEventListener('touchend', (e) => {
 });
 
 // Initialize on load
-preRenderAllSprites();
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
 initStars();
 initGame();
+SFX.bindToggle('sfx-toggle');
