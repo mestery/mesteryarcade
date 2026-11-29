@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Donkey Kong - Mestery Arcade</title>
     <link rel="stylesheet" href="style.css">
 </head>
@@ -11,25 +11,34 @@
         <h1>Donkey Kong</h1>
         <div id="game-info">
             <div id="score">Score: 0</div>
+            <div id="high-score">High: 0</div>
             <div id="lives">Lives: 3</div>
         </div>
-        <canvas id="game-canvas" width="800" height="600"></canvas>
-        <div id="game-controls">
-            <p>Use Arrow Keys to move and Space to jump</p>
+        <div class="canvas-wrap">
+            <canvas id="game-canvas"></canvas>
+            <button id="sfx-toggle" class="sfx-toggle" aria-label="Mute sound" type="button">🔊</button>
+            <div id="overlay" class="hidden">
+                <h2 id="overlay-title">GAME OVER</h2>
+                <p id="overlay-msg"></p>
+                <p id="overlay-text">Score: 0</p>
+                <p id="overlay-high" class="hidden">★ NEW HIGH SCORE ★</p>
+                <button id="overlay-btn" type="button">PLAY AGAIN</button>
+            </div>
         </div>
-
-        <!-- Touch Controls for Mobile -->
         <div id="mobile-controls">
             <div class="control-row">
-                <button class="d-pad" id="btn-left">←</button>
-                <button class="d-pad" id="btn-right">→</button>
+                <button class="d-pad" id="btn-left" type="button" aria-label="Move left">←</button>
+                <button class="action-btn" id="btn-jump" type="button" aria-label="Jump">JUMP</button>
+                <button class="d-pad" id="btn-right" type="button" aria-label="Move right">→</button>
             </div>
-            <div class="control-row">
-                <button class="action-btn" id="btn-jump">JUMP</button>
-            </div>
+        </div>
+        <div id="game-controls">
+            <p>Use Arrow Keys to move and Space to jump</p>
+            <p class="tip">Land on Donkey Kong to win! Dodge the barrels.</p>
         </div>
     </div>
 
+    <script src="../shared/sound.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
