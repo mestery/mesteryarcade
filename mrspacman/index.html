@@ -2,28 +2,44 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Mrs. PacMan</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="game-container">
         <h1>MRS. PACMAN</h1>
-        <div class="game-info">
-            <div class="score">Score: <span id="score">0</span></div>
-            <div class="lives">Lives: <span id="lives">3</span></div>
+        <button id="sfx-toggle" class="sfx-toggle" aria-label="Mute sound" type="button">🔊</button>
+        <div class="main-row">
+            <div class="left-col">
+                <div class="game-info">
+                    <div class="score">Score: <span id="score">0</span></div>
+                    <div class="lives">Lives: <span id="lives">3</span></div>
+                    <div class="high-score">High: <span id="highScore">0</span></div>
+                </div>
+                <div class="canvas-wrap">
+                    <canvas id="gameCanvas"></canvas>
+                    <div class="game-over" id="gameOver" style="display: none;">
+                        <h2>GAME OVER</h2>
+                        <p>Final Score: <span id="finalScore">0</span></p>
+                        <p class="new-high" id="newHigh" style="display: none;">★ NEW HIGH SCORE ★</p>
+                        <button id="btn-restart" type="button">PLAY AGAIN</button>
+                    </div>
+                </div>
+            </div>
+            <div class="touch-controls" id="touchControls">
+                <button class="t-btn t-up" id="btn-up" type="button">▲</button>
+                <button class="t-btn t-left" id="btn-left" type="button">◀</button>
+                <button class="t-btn t-right" id="btn-right" type="button">▶</button>
+                <button class="t-btn t-down" id="btn-down" type="button">▼</button>
+            </div>
         </div>
-        <canvas id="gameCanvas" width="600" height="570"></canvas>
         <div class="controls">
-            <p>Use Arrow Keys to move</p>
-            <p style="font-size: 14px; color: #89CCFF;">Collect glowing orbs to eat ghosts! (5 seconds)</p>
-        </div>
-        <div class="game-over" id="gameOver" style="display: none;">
-            <h2>GAME OVER</h2>
-            <p>Final Score: <span id="finalScore">0</span></p>
-            <button onclick="restartGame()">PLAY AGAIN</button>
+            <p>Use Arrow Keys or touch d-pad to move</p>
+            <p class="tip">Collect glowing orbs to eat ghosts! (5 seconds)</p>
         </div>
     </div>
+    <script src="../shared/sound.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
